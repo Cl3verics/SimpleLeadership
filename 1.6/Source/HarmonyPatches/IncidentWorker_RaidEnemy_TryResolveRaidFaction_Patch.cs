@@ -23,12 +23,33 @@ namespace SimpleLeadership
             if (targetTile == PlanetTile.Invalid)
                 return;
             RaidContextTargetTile = targetTile;
+            if (parms.faction != null)
+                return;
             if (Rand.Value >= SimpleLeadershipMod.Settings.distanceWeight)
                 return;
-            ChosenOriginSettlement = Find.WorldObjects.Settlements
-                .Where(s => s.Faction != null && s.Faction.IsPlayer is false && s.Spawned && s.Tile.Valid && ModCompatability.FactionInEligibleTechRange(s.Faction))
-                .MinBy(s => Utils.SafeApproxDistanceInTiles(s.Tile, targetTile));
+            var candidates = Find.WorldObjects.Settlements
+                .Where(s => s.Spawned && s.Tile.Valid && CanBeRaidOrigin(s.Faction))
+                .ToList();
+            if (candidates.Count == 0)
+                return;
+            ChosenOriginSettlement = candidates.MinBy(s => Utils.SafeApproxDistanceInTiles(s.Tile, targetTile));
         }
+
+		private static bool CanBeRaidOrigin(Faction f)
+		{
+			return f?.IsPlayer is false
+				&& f.deactivated is false
+				&& f.defeated is false
+				&& f.HostileTo(Faction.OfPlayer)
+				&& f.IsInPowerEvent<PowerVoid>() is false
+				&& ModCompatability.FactionInEligibleTechRange(f);
+		}
+
+		public static void Finalizer()
+		{
+			ChosenOriginSettlement = null;
+			RaidContextTargetTile = PlanetTile.Invalid;
+		}
 
         public static void Postfix(IncidentParms parms)
         {
